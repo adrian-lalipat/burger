@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Burger kitchen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffc83d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffc83d;--ink:#2d1f18;--soft:#6d5a50;--line:#eadfd6;--red:#c9301c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:500 18px/1.45 Nunito,system-ui,sans-serif}
+header{background:var(--sun);padding:22px max(20px,4vw);display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
+h1,h2,h3,p,dl,dd,ul{margin:0}
+h1{font-size:clamp(28px,4vw,42px);font-weight:900;line-height:1.1}
+h2{font-size:24px;font-weight:900;margin-bottom:14px}
+main{padding:28px max(20px,4vw) 56px;display:grid;gap:40px}
+#msg{padding:14px 18px;border-radius:14px;background:#fde4df;color:#8c1d0d;font-weight:700}
+.prep ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px 26px}
+.prep b{font-weight:900;font-size:21px;margin-right:7px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
+article{border:2px solid var(--ink);border-radius:20px;padding:18px;display:grid;gap:14px}
+article h3{font-size:25px;font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+article time{color:var(--soft);font-size:16px}
+article dl{display:grid;gap:9px}
+dt{color:var(--soft);font-size:15px;font-weight:700}
+dd{font-weight:700;font-size:19px;line-height:1.35}
+.note{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;overflow-wrap:anywhere;white-space:pre-line}
+button{min-height:52px;border:0;border-radius:26px;background:var(--ink);color:#fff;font:900 18px Nunito,system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+button:disabled{opacity:.55;cursor:progress}
+.old article{border-color:var(--line)}
+.old button{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.empty{font-size:20px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header><h1 id="title">Kitchen orders</h1><p id="fresh"></p></header>
+<main>
+  <p id="msg" role="alert" hidden></p>
+  <section class="prep" id="prep" hidden><h2>To prepare in total</h2><ul id="totals"></ul></section>
+  <section><h2>To make</h2><div class="grid" id="open"></div><p class="empty" id="none">Loading orders…</p></section>
+  <section class="old" id="old" hidden><h2>Done</h2><div class="grid" id="done"></div></section>
+</main>
+<script>
+{
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbwisqDRLoYu1Cr_VLe0XyWYSnBQUP7cWzuyr39n3Ylu8CCrlvHyeE6LSOUve1IrVroVVA/exec";
+const EVERY = 20000;
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+let orders = null, writes = 0, saving = new Set(), timer, shown = "";
+
+const say = text => { $("msg").textContent = text || ""; $("msg").hidden = !text; };
+
+async function call(body) {
+  const abort = new AbortController(), t = setTimeout(() => abort.abort(), 25000);
+  try {
+    const res = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: abort.signal });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    return out;
+  } finally { clearTimeout(t); }
+}
+
+function explain(err) {
+  if (err.message === "missing name") return "The Google script needs to be updated before orders can show here.";
+  return "Can't reach the orders right now. Trying again automatically.";
+}
+
+async function load() {
+  clearTimeout(timer);
+  const before = writes;
+  try {
+    const out = await call({ action: "list" });
+    if (before === writes && !saving.size) { // ignore an answer that is older than a tap on Done
+      orders = out.orders;
+      $("fresh").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      say(); draw();
+    }
+  } catch (err) {
+    console.error(err);
+    say(explain(err));
+    if (!orders) $("none").textContent = "";
+  }
+  clearTimeout(timer);
+  if (!document.hidden) timer = setTimeout(load, EVERY);
+}
+
+const when = id => {
+  const d = new Date(id), today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString([], today ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+
+function ticket(o) {
+  const a = el("article"), head = el("div"), dl = el("dl"), b = el("button", saving.has(o.id) ? "Saving…" : o.done ? "Move back" : "Done");
+  head.append(el("h3", o.name), el("time", when(o.id)));
+  for (const [title, items] of o.groups) { const d = el("div"); d.append(el("dt", title), el("dd", items)); dl.append(d); }
+  if (!o.groups.length) dl.append(el("dd", "Plain burger, no extras"));
+  a.append(head);
+  if (o.notes) a.append(el("p", o.notes, "note"));
+  b.disabled = saving.has(o.id);
+  b.setAttribute("aria-label", `${b.textContent}: ${o.name}`);
+  b.addEventListener("click", () => mark(o, !o.done));
+  a.append(dl, b);
+  return a;
+}
+
+function draw() {
+  const state = JSON.stringify([orders, [...saving]]);
+  if (state === shown) return; // nothing new: leave the page and the focus alone
+  shown = state;
+  const todo = orders.filter(o => !o.done), done = orders.filter(o => o.done).reverse();
+  $("title").textContent = todo.length === 1 ? "1 burger to make" : `${todo.length} burgers to make`;
+  document.title = `(${todo.length}) Burger kitchen`;
+  $("open").replaceChildren(...todo.map(ticket));
+  $("done").replaceChildren(...done.map(ticket));
+  $("old").hidden = !done.length;
+  $("none").hidden = !!todo.length;
+  $("none").textContent = done.length ? "All done. New orders appear here by themselves." : "No orders yet. They appear here by themselves.";
+  const sum = new Map();
+  for (const o of todo) for (const [, items] of o.groups) for (const i of items.split(", ")) sum.set(i, (sum.get(i) || 0) + 1);
+  $("prep").hidden = !sum.size;
+  $("totals").replaceChildren(...[...sum].sort((a, b) => b[1] - a[1]).map(([n, c]) => { const li = el("li"); li.append(el("b", c), n); return li; }));
+}
+
+async function mark(o, done) {
+  writes++; saving.add(o.id); draw();
+  try {
+    await call({ action: "done", id: o.id, done });
+    const now = orders.find(x => x.id === o.id);
+    if (now) now.done = done;
+    say();
+  } catch (err) {
+    console.error(err);
+    say(`${o.name}'s order wasn't updated. Please try again.`);
+  }
+  writes++; saving.delete(o.id); draw();
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); else load(); });
+load();
+}
+</script>
+</body>
+</html>
