@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Construiește-ți burgerul</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Alege ingredientele și trimite comanda ta de burger.">
+<meta name="theme-color" content="#ffc83d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffc83d;--ink:#2d1f18;--soft:#6d5a50;--line:#eadfd6;--red:#d93a25;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif}
+h1,h2,legend,button,.count{font-family:inherit;font-weight:900}
+h1 span{white-space:nowrap}
+h1{margin:0;font-size:clamp(28px,4.4vw,50px);line-height:1.05;text-wrap:balance}
+p{margin:0}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);min-height:100vh}
+.stage{background:var(--sun);position:sticky;top:0;height:100vh;height:100dvh;padding:clamp(20px,4vw,56px);display:flex;flex-direction:column;gap:8px;z-index:2}
+.stage svg{flex:1;width:100%;min-height:0;overflow:visible}
+.count{font-size:18px;text-align:center}
+.panel{padding:clamp(24px,4vw,56px);max-width:760px}
+
+form{display:grid;gap:32px}
+label.field{display:block;font-weight:700}
+.field input,.field textarea{display:block;width:100%;margin-top:6px;padding:13px 16px;border:2px solid var(--line);border-radius:14px;background:#fff;color:inherit;font:inherit}
+.field textarea{resize:vertical;min-height:92px}
+.field input:focus,.field textarea:focus{outline:0;border-color:var(--ink)}
+.field input[aria-invalid=true]{border-color:var(--red)}
+.err{color:var(--red);font-weight:700}
+fieldset{margin:0;padding:0;border:0}
+legend{padding:0;margin-bottom:12px;font-size:23px}
+.opts{display:flex;flex-wrap:wrap;gap:10px}
+.opt{position:relative;cursor:pointer}
+.opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opt span{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px 8px 12px;border:2px solid var(--line);border-radius:24px;font-weight:700;transition:background .15s,border-color .15s,transform .15s}
+.opt i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1.5px #2d1f1833}
+.opt svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.opt:hover span{border-color:var(--ink)}
+.opt:active span{transform:scale(.96)}
+.opt input:checked+span{background:var(--sun);border-color:var(--ink)}
+.opt input:checked+span i{background:var(--ink)}
+.opt input:checked+span svg{opacity:1}
+.opt input:focus-visible+span{outline:3px solid var(--red);outline-offset:3px}
+
+button{min-height:58px;padding:14px 28px;border:0;border-radius:29px;background:var(--red);color:#fff;font-size:20px;cursor:pointer;transition:transform .15s,background .15s}
+button:hover{background:#bd2e1b}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button:disabled{opacity:.65;cursor:progress}
+form button{width:100%}
+.send{display:grid;gap:12px}
+
+.done{display:grid;gap:22px;align-content:center;min-height:60vh}
+.done h2{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.1;overflow-wrap:anywhere}
+.done h2:focus{outline:0}
+.done dl{margin:0;display:grid;gap:14px}
+.done dt{font-weight:700;color:var(--soft)}
+.done dd{margin:0;font-size:19px;overflow-wrap:anywhere;white-space:pre-line}
+.done button{justify-self:start}
+
+#stack,.layer{transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+.drop{animation:drop .45s cubic-bezier(.3,1.3,.5,1)}
+@keyframes drop{from{transform:translateY(-130px);opacity:0}}
+
+@media(max-width:820px){
+  main{display:block}
+  .stage{height:auto;padding:14px 20px 10px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:1fr auto;column-gap:12px;align-items:center;border-radius:0 0 26px 26px}
+  .stage h1{align-self:end;font-size:clamp(21px,6.3vw,46px)}
+  .stage svg{grid-column:2;grid-row:1/3;height:min(27vh,210px)}
+  .count{text-align:left;align-self:start;font-size:16px}
+  .panel{padding:28px 20px 40px;margin:auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section class="stage">
+    <h1><span>Construiește-ți</span> burgerul!</h1>
+    <svg viewBox="0 0 400 400" role="img" aria-label="Burgerul tău, desenat din ingredientele alese">
+      <ellipse id="shadow" cx="200" cy="382" rx="168" ry="11" fill="#e0a51d"/>
+      <g transform="translate(200 380)"><g id="stack"></g></g>
+    </svg>
+    <p class="count" id="count" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+    <form id="form" novalidate>
+      <div>
+        <label class="field" for="name">Nume
+          <input id="name" name="name" autocomplete="name" maxlength="80" required aria-describedby="nameErr">
+        </label>
+        <p class="err" id="nameErr" hidden>Scrie-ți numele, ca să știm al cui e burgerul.</p>
+      </div>
+      <div id="groups" style="display:grid;gap:30px"></div>
+      <label class="field" for="notes">Alte preferințe sau alergii
+        <textarea id="notes" name="notes" maxlength="500"></textarea>
+      </label>
+      <div class="send">
+        <p class="err" id="sendErr" role="alert" hidden></p>
+        <button id="send">Trimite comanda</button>
+      </div>
+    </form>
+
+    <div class="done" id="done" hidden>
+      <h2 id="doneTitle" tabindex="-1"></h2>
+      <p>Comanda ta a fost trimisă.</p>
+      <dl id="summary"></dl>
+      <button type="button" id="again">Comandă încă un burger</button>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+// Adresa aplicației web Google Apps Script (se termină în /exec).
+const ENDPOINT = "";
+
+const GROUPS = [
+  ["Brânzeturi", [["Cașcaval","#f8d24a"],["Cașcaval afumat","#d99a3c"],["Mozzarella","#fffaf0"],["Gorgonzola","#dfe3d2"],["Cheddar","#f7931e"],["Parmezan","#f3e2a0"]]],
+  ["Legume", [["Salată verde","#6cb33f"],["Roșii","#e5432d"],["Castraveți murați","#8a9e3a"],["Ceapă roșie","#a8447f"],["Jalapeño","#3f8f3a"]]],
+  ["Toppinguri calde", [["Ceapă caramelizată","#a8642a"],["Ou prăjit","#ffb21a"],["Pastramă de vită / curcan","#cf6b62"]]],
+  ["Sosuri", [["Ketchup","#d22f1f"],["Maioneză","#fff3cf"],["Muștar","#e9b400"],["Samurai","#f0764a"],["Sos de usturoi","#f7f5ea"],["Sriracha","#b81d12"],["Sos burger","#f2a27c"]]]
+];
+
+/* ---------- desenul: fiecare strat stă cu baza la y=0 și urcă în sus ---------- */
+const sheet = (c, d, extra = "") => `<path d="M-142-13H142L118-2 96 0 74 17 50 0H-30L-54 22-80 0H-118Z" fill="${c}"/><path d="M-118 0-142-13H142L118-2Z" fill="${d}" opacity=".35"/>${extra}`;
+const sauce = (c, d) => `<path d="M-134-5Q-134-12-126-12H126Q134-12 134-5T122 3Q112 3 110 12T98 20 88 10 76 2H-14Q-24 2-26 14T-38 25-50 13-60 2H-92Q-100 2-102 9T-112 15-120 7-134-5Z" fill="${c}"/><path d="M-122-8H60" stroke="${d}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+const row = (xs, f) => xs.map(f).join("");
+
+const ART = {
+  "Cașcaval": [13, sheet("#f8d24a","#d9a520")],
+  "Cașcaval afumat": [13, sheet("#eab95a","#8a4d18",`<path d="M-142-13H142" stroke="#8a4d18" stroke-width="4" stroke-linecap="round"/>`)],
+  "Mozzarella": [18, row([-92,0,92], x => `<rect x="${x-50}" y="-18" width="100" height="19" rx="9.5" fill="#fffaf0"/><path d="M${x-38}-3H${x+36}" stroke="#e6d9c3" stroke-width="4" stroke-linecap="round"/>`)],
+  "Gorgonzola": [14, sheet("#f1efdc","#b9bfa6", row([-104,-62,-20,28,70,108], (x,i) => `<ellipse cx="${x}" cy="${-7+i%2*3}" rx="8" ry="3" fill="#5f86a3"/>`))],
+  "Cheddar": [13, sheet("#f7931e","#c96a08")],
+  "Parmezan": [12, row([-112,-70,-28,16,58,102], (x,i) => `<rect x="${x-24}" y="-10" width="50" height="8" rx="2" transform="rotate(${i%2?9:-8} ${x} -5)" fill="${i%2?"#f9ecb8":"#ecd58a"}"/>`)],
+  "Salată verde": [17, `<path d="M-150-5Q-146-17-130-16H130Q146-17 150-5Q138 14 125 2Q112-4 100 4Q87 18 75 4Q62-4 50 4Q37 18 25 4Q12-4 0 4Q-13 18-25 4Q-38-4-50 4Q-63 18-75 4Q-88-4-100 4Q-113 18-125 2Q-138 12-150-5Z" fill="#6cb33f"/><path d="M-138-6Q-110-13-80-6T-20-6 40-6 100-6 138-7" fill="none" stroke="#a5d86f" stroke-width="4" stroke-linecap="round"/>`],
+  "Roșii": [17, row([-70,70], x => `<rect x="${x-66}" y="-17" width="132" height="17" rx="8" fill="#e5432d"/><path d="M${x-52}-8.5H${x+52}" stroke="#ff8d76" stroke-width="5" stroke-linecap="round" stroke-dasharray="18 13"/>`)],
+  "Castraveți murați": [13, row([-98,-33,33,98], x => `<rect x="${x-30}" y="-13" width="60" height="13" rx="6" fill="#5f7a22"/><rect x="${x-25}" y="-10" width="50" height="6" rx="3" fill="#b9c95c"/>`)],
+  "Ceapă roșie": [13, row([-100,-50,0,50,100], x => `<rect x="${x-31}" y="-11" width="62" height="9" rx="4.5" fill="#f3d9ea" stroke="#a8447f" stroke-width="4"/>`)],
+  "Jalapeño": [12, row([-110,-66,-22,22,66,110], x => `<rect x="${x-18}" y="-11" width="36" height="11" rx="5.5" fill="#3f8f3a"/><circle cx="${x-5}" cy="-5.5" r="2.4" fill="#f5efc0"/><circle cx="${x+5}" cy="-5.5" r="2.4" fill="#f5efc0"/>`)],
+  "Ceapă caramelizată": [15, `<path d="M-128-5Q-112-18-96-6T-64-6-32-6 0-6 32-6 64-6 96-6 128-6" fill="none" stroke="#8a4b1a" stroke-width="9" stroke-linecap="round"/><path d="M-116-9Q-100 4-84-9T-52-9-20-9 12-9 44-9 76-9 112-9" fill="none" stroke="#cc8436" stroke-width="6" stroke-linecap="round"/>`],
+  "Ou prăjit": [26, `<path d="M-136-5Q-130-16-96-13T-40-16H50Q92-18 112-12T138-3Q134 7 116 4T84 9 56 3H-52Q-66 14-80 6T-112 5-136-5Z" fill="#fffdf6"/><path d="M-40-13Q-36-34 0-34T40-13Q0-6-40-13Z" fill="#ffb21a"/><path d="M-22-24Q-14-29-2-29" fill="none" stroke="#ffe29a" stroke-width="5" stroke-linecap="round"/>`],
+  "Pastramă de vită / curcan": [20, `<path d="M-138-4Q-134-20-112-18T-72-18-30-19 12-18 54-19 96-18 138-6Q134 4 112 1T60 2 4 1-54 2-104 2-138-4Z" fill="#cf6b62"/><path d="M-124-7Q-100-17-76-8T-26-8 24-8 74-8 122-9" fill="none" stroke="#f0a79c" stroke-width="5" stroke-linecap="round"/><path d="M-112-18Q-90-22-72-18M12-18Q34-22 54-19" fill="none" stroke="#7d3029" stroke-width="3.5" stroke-linecap="round"/>`],
+  "Ketchup": [11, sauce("#d22f1f","#f5806f")],
+  "Maioneză": [11, sauce("#fff3cf","#ffffff")],
+  "Muștar": [11, sauce("#e9b400","#ffe680")],
+  "Samurai": [11, sauce("#f0764a","#ffb797")],
+  "Sos de usturoi": [11, sauce("#f7f5ea","#9dbb72")],
+  "Sriracha": [11, sauce("#b81d12","#ec6a5c")],
+  "Sos burger": [11, sauce("#f2a27c","#ffd3bd")]
+};
+const BASE = {
+  bottom: [42, `<path d="M-138-42H138Q142-42 142-36V-28Q142 0 112 0H-112Q-142 0-142-28V-36Q-142-42-138-42Z" fill="#e39a45"/><path d="M-138-42H138Q142-42 142-34H-142Q-142-42-138-42Z" fill="#fbdca4"/>`],
+  patty: [38, `<rect x="-146" y="-38" width="292" height="39" rx="18" fill="#6b3a24"/><path d="M-126-29H118" stroke="#935738" stroke-width="6" stroke-linecap="round" stroke-dasharray="44 16 20 14"/><path d="M-112-10H120" stroke="#4d2817" stroke-width="5" stroke-linecap="round" stroke-dasharray="12 26 30 20"/>`],
+  top: [104, `<path d="M-142-8Q-146-104 0-104T142-8Q142 0 134 0H-134Q-142 0-142-8Z" fill="#eda74e"/><path d="M-142-10Q-141 0-134 0H134Q142 0 142-10Z" fill="#cf8332"/><path d="M-112-46Q-92-82-44-90" fill="none" stroke="#ffd596" stroke-width="9" stroke-linecap="round"/>${row([[-30,-70,-20],[18,-86,12],[62,-68,24],[8,-52,-8],[-66,-46,-30],[96,-38,34],[48,-38,8]], ([x,y,r]) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="4.5" fill="#fff0cf" transform="rotate(${r} ${x} ${y})"/>`)}`]
+};
+
+const $ = id => document.getElementById(id);
+const el = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+const NS = "http://www.w3.org/2000/svg";
+
+$("groups").innerHTML = GROUPS.map(([title, items], g) => `<fieldset><legend>${title}</legend><div class="opts">${
+  items.map(([n, c], i) => `<label class="opt"><input type="checkbox" id="g${g}i${i}" data-group="${title}" value="${n}"><span><i style="--c:${c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg></i>${n}</span></label>`).join("")
+}</div></fieldset>`).join("");
+
+const boxes = [...document.querySelectorAll(".opt input")];
+const picked = () => boxes.filter(b => b.checked).map(b => b.value);
+
+// de jos în sus: chiflă, carne, brânzeturi, toppinguri calde, legume, sosuri, chiflă
+const ORDER = [0, 2, 1, 3].flatMap(g => GROUPS[g][1].map(([n]) => n));
+const stack = $("stack"), layers = new Map();
+
+function draw() {
+  const on = new Set(picked());
+  const want = ["bottom", "patty", ...ORDER.filter(n => on.has(n)), "top"];
+  for (const [key, node] of layers) if (!want.includes(key)) { node.remove(); layers.delete(key); }
+  let y = 0;
+  for (const key of want) {
+    const [h, art] = BASE[key] || ART[key];
+    let node = layers.get(key);
+    if (!node) {
+      node = document.createElementNS(NS, "g");
+      node.setAttribute("class", "layer");
+      node.innerHTML = `<g class="${BASE[key] ? "" : "drop"}">${art}</g>`;
+      layers.set(key, node);
+    }
+    node.style.transform = `translateY(${-y}px)`;
+    y += h;
+  }
+  // ordinea din DOM = ordinea suprapunerii; mutăm doar ce nu e la locul lui
+  want.forEach((key, i) => { const n = layers.get(key); if (stack.children[i] !== n) stack.insertBefore(n, stack.children[i] || null); });
+  const k = Math.min(1.15, 365 / y);
+  stack.style.transform = `scale(${k})`;
+  $("shadow").setAttribute("rx", 156 * k);
+  const n = on.size;
+  $("count").textContent = n === 0 ? "Alege ce pui în el" : n === 1 ? "1 ingredient" : n < 20 ? `${n} ingrediente` : `${n} de ingrediente`;
+}
+
+const form = $("form"), send = $("send");
+let orderId = null;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const sendError = msg => { $("sendErr").textContent = msg || ""; $("sendErr").hidden = !msg; };
+const nameError = bad => { $("nameErr").hidden = !bad; $("name").setAttribute("aria-invalid", bad); };
+
+form.addEventListener("input", e => {
+  orderId = null; // o comandă modificată este o comandă nouă
+  if (e.target.type === "checkbox") draw();
+  if (e.target.id === "name" && e.target.value.trim()) nameError(false);
+});
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  sendError();
+  const name = $("name").value.trim();
+  if (!name) {
+    nameError(true);
+    $("name").focus({ preventScroll: true });
+    $("name").scrollIntoView({ block: "center" });
+    return;
+  }
+  if (!ENDPOINT) return sendError("Comenzile nu sunt deschise încă.");
+
+  orderId ||= newId(); // la reîncercare păstrăm același id, ca să nu apară dublu
+  const order = { id: orderId, name, items: picked(), notes: $("notes").value.trim() };
+  send.disabled = true;
+  send.textContent = "Se trimite…";
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 25000);
+  try {
+    // text/plain evită cererea CORS preliminară, pe care Apps Script nu o acceptă
+    const res = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(order), signal: abort.signal });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "refuzat");
+    showDone(order);
+  } catch (err) {
+    console.error(err);
+    sendError("Comanda nu s-a trimis. Verifică internetul și încearcă din nou.");
+  } finally {
+    clearTimeout(timer);
+    send.disabled = false;
+    send.textContent = "Trimite comanda";
+  }
+});
+
+function showDone(order) {
+  $("doneTitle").textContent = `Mulțumim, ${order.name}!`;
+  const dl = $("summary");
+  dl.replaceChildren();
+  for (const [title, items] of GROUPS) {
+    const mine = items.map(([n]) => n).filter(n => order.items.includes(n));
+    if (mine.length) dl.append(el("dt", title), el("dd", mine.join(", ")));
+  }
+  if (!order.items.length) dl.append(el("dt", "Ingrediente"), el("dd", "Burger simplu, fără extra"));
+  if (order.notes) dl.append(el("dt", "Alte preferințe sau alergii"), el("dd", order.notes));
+  form.hidden = true;
+  $("done").hidden = false;
+  scrollTo(0, 0);
+  $("doneTitle").focus({ preventScroll: true });
+}
+
+$("again").addEventListener("click", () => {
+  form.reset();
+  orderId = null;
+  nameError(false);
+  $("done").hidden = true;
+  form.hidden = false;
+  draw();
+  scrollTo(0, 0);
+});
+
+draw();
+}
+</script>
+</body>
+</html>
